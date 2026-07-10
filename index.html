@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fotoarven – Gi gamle bilder nytt liv | Fargelegg, forbedre og kartfest gamle foto</title>
+<meta name="description" content="Gratis verktøy for gamle bilder: AI-fargelegging av svart-hvitt-foto, negativ til positiv, automatisk forbedring og kartfesting av familiebilder. Alt skjer i nettleseren din – bildene lastes aldri opp.">
+<meta property="og:title" content="Fotoarven – Gi gamle bilder nytt liv">
+<meta property="og:description" content="Fargelegg svart-hvitt-bilder med AI, gjør negativer om til positiver og plasser familiehistorien på kartet. 100 % gratis og privat.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%237a5c3e'/%3E%3Ccircle cx='50' cy='44' r='20' fill='%23f3e9d8'/%3E%3Crect x='22' y='70' width='56' height='10' rx='5' fill='%23f3e9d8'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+  :root {
+    --bg: #f7f3ea;
+    --card: #fffdf8;
+    --ink: #2c241a;
+    --muted: #7d7263;
+    --brand: #7a5c3e;
+    --brand-dark: #5c432b;
+    --accent: #f0e6d3;
+    --border: #e3d9c6;
+    --good: #3d7a4e;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Georgia, serif;
+    background: var(--bg); color: var(--ink); line-height: 1.6;
+  }
+  header {
+    background: linear-gradient(150deg, #4a3826 0%, #7a5c3e 100%);
+    color: #f7f0e3; padding: 42px 20px 34px; text-align: center;
+  }
+  header h1 { font-size: 2.1rem; letter-spacing: -0.5px; font-family: Georgia, serif; }
+  header p { opacity: 0.92; max-width: 620px; margin: 10px auto 0; font-size: 1.05rem; }
+  .pill {
+    display: inline-block; background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.28);
+    padding: 3px 13px; border-radius: 999px; font-size: 0.8rem; margin-bottom: 12px;
+  }
+  nav {
+    display: flex; flex-wrap: wrap; gap: 8px; justify-content: center;
+    padding: 14px 16px; background: var(--card); border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; z-index: 1100;
+  }
+  nav button {
+    border: 1px solid var(--border); background: #fff; color: var(--ink);
+    padding: 9px 16px; border-radius: 999px; cursor: pointer; font-size: 0.92rem;
+    font-family: inherit; transition: all 0.15s;
+  }
+  nav button:hover { border-color: var(--brand); color: var(--brand); }
+  nav button.active { background: var(--brand); color: #fff; border-color: var(--brand); }
+  main { max-width: 860px; margin: 0 auto; padding: 26px 16px 60px; }
+  .tool { display: none; }
+  .tool.visible { display: block; animation: fadeIn 0.25s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 26px; margin-bottom: 18px; box-shadow: 0 1px 3px rgba(60,45,25,0.06);
+  }
+  .card h2 { font-size: 1.4rem; margin-bottom: 4px; font-family: Georgia, serif; }
+  .card .sub { color: var(--muted); font-size: 0.94rem; margin-bottom: 16px; }
+  .drop {
+    border: 2px dashed var(--border); border-radius: 12px; padding: 34px 20px;
+    text-align: center; color: var(--muted); cursor: pointer; transition: all 0.15s;
+    background: #fffef9;
+  }
+  .drop:hover, .drop.over { border-color: var(--brand); color: var(--brand); background: var(--accent); }
+  .drop b { color: var(--brand-dark); }
+  .btn {
+    display: inline-block; background: var(--brand); color: #fff; border: none;
+    padding: 11px 22px; border-radius: 10px; font-size: 1rem; cursor: pointer;
+    font-family: inherit; margin: 6px 6px 0 0; transition: background 0.15s;
+  }
+  .btn:hover { background: var(--brand-dark); }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn.secondary { background: #fff; color: var(--brand-dark); border: 1px solid var(--border); }
+  .btn.secondary:hover { border-color: var(--brand); }
+  .progress { margin-top: 14px; display: none; }
+  .progress .bar { height: 8px; background: var(--accent); border-radius: 99px; overflow: hidden; }
+  .progress .fill { height: 100%; width: 0%; background: var(--brand); transition: width 0.2s; }
+  .progress .txt { font-size: 0.85rem; color: var(--muted); margin-top: 5px; }
+  .compare { position: relative; margin-top: 18px; border-radius: 10px; overflow: hidden; display: none; user-select: none; }
+  .compare img { display: block; width: 100%; }
+  .compare .top { position: absolute; inset: 0; overflow: hidden; }
+  .compare .top img { width: 100%; height: 100%; object-fit: cover; }
+  .compare .handle {
+    position: absolute; top: 0; bottom: 0; width: 3px; background: #fff; cursor: ew-resize;
+    box-shadow: 0 0 6px rgba(0,0,0,0.5);
+  }
+  .compare .handle::after {
+    content: "⇄"; position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%);
+    background: #fff; color: var(--ink); width: 34px; height: 34px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center; font-size: 1rem;
+  }
+  .compare .tag { position: absolute; bottom: 10px; padding: 2px 10px; background: rgba(0,0,0,0.55); color: #fff; font-size: 0.78rem; border-radius: 99px; }
+  .compare .tag.l { left: 10px; } .compare .tag.r { right: 10px; }
+  canvas.workview { max-width: 100%; border-radius: 10px; margin-top: 16px; display: none; }
+  .sliders { margin-top: 14px; display: none; }
+  .sliders label { display: flex; align-items: center; gap: 12px; font-size: 0.9rem; margin: 8px 0; }
+  .sliders label span { width: 110px; }
+  .sliders input[type=range] { flex: 1; accent-color: var(--brand); }
+  .note { font-size: 0.82rem; color: var(--muted); margin-top: 14px; }
+  .privacy {
+    display: flex; gap: 10px; align-items: flex-start; background: #eef4ec; border: 1px solid #cfe0cb;
+    border-radius: 10px; padding: 12px 14px; font-size: 0.88rem; margin-top: 16px; color: #2f4d38;
+  }
+  #map { height: 480px; border-radius: 10px; margin-top: 16px; }
+  .maplist { margin-top: 14px; font-size: 0.9rem; }
+  .maplist .item { display: flex; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px dashed var(--border); }
+  .maplist img { width: 54px; height: 54px; object-fit: cover; border-radius: 8px; }
+  .maplist .item button { margin-left: auto; }
+  .small { font-size: 0.85rem; padding: 6px 12px; }
+  input[type=text] { padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; font-family: inherit; font-size: 0.9rem; }
+  .statuszone { font-size: 0.9rem; color: var(--muted); margin-top: 10px; min-height: 1.4em; }
+  footer { text-align: center; color: var(--muted); font-size: 0.82rem; padding: 26px 16px 44px; }
+  footer a { color: var(--brand); }
+  @media (max-width: 560px) { header h1 { font-size: 1.6rem; } .card { padding: 18px; } }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="pill">100 % gratis · Bildene forlater aldri maskinen din</div>
+  <h1>Fotoarven</h1>
+  <p>Gi gamle bilder nytt liv: fargelegg svart-hvitt-foto med KI, gjør negativer om til positiver, forbedre falmede bilder – og fest familiehistorien til kartet.</p>
+</header>
+
+<nav id="nav">
+  <button data-t="farge" class="active" onclick="showTool('farge')">🎨 Fargelegg</button>
+  <button data-t="negativ" onclick="showTool('negativ')">🎞️ Negativ → positiv</button>
+  <button data-t="forbedre" onclick="showTool('forbedre')">✨ Forbedre</button>
+  <button data-t="kart" onclick="showTool('kart')">🗺️ Bildekart</button>
+  <button data-t="om" onclick="showTool('om')">Om & personvern</button>
+</nav>
+
+<main>
+
+<!-- ============ FARGELEGG ============ -->
+<section class="tool visible" id="tool-farge">
+  <div class="card">
+    <h2>Fargelegg svart-hvitt-bilder</h2>
+    <div class="sub">En KI-modell (DeOldify, åpen kildekode) kjører direkte i nettleseren din og foreslår naturlige farger. Første gang lastes modellen ned (ca. 64 MB) – deretter går det raskt.</div>
+    <div class="drop" id="farge-drop">Slipp et svart-hvitt-bilde her, eller <b>klikk for å velge</b><br><span style="font-size:0.8rem">JPG, PNG – behandles kun lokalt på din maskin</span></div>
+    <input type="file" id="farge-file" accept="image/*" hidden>
+    <div class="progress" id="farge-prog"><div class="bar"><div class="fill" id="farge-fill"></div></div><div class="txt" id="farge-txt"></div></div>
+    <div class="compare" id="farge-cmp">
+      <img id="farge-after" alt="Fargelagt bilde">
+      <div class="top" id="farge-topwrap"><img id="farge-before" alt="Originalbilde"></div>
+      <div class="handle" id="farge-handle"></div>
+      <div class="tag l">Før</div><div class="tag r">Etter</div>
+    </div>
+    <div class="statuszone" id="farge-status"></div>
+    <button class="btn" id="farge-run" style="display:none">🎨 Fargelegg bildet</button>
+    <button class="btn secondary" id="farge-dl" style="display:none">⬇️ Last ned resultat</button>
+    <div class="privacy">🔒 <span><b>Personvern:</b> Ingen opplasting. Både bildet og KI-modellen behandles kun i din egen nettleser.</span></div>
+    <div class="note">Tips: KI-en gjetter fargene ut fra motivet. Portretter, gateliv og landskap gir ofte best resultat. Resultatet beholder full oppløsning – skarpheten hentes fra originalen, fargene fra KI-en.</div>
+  </div>
+</section>
+
+<!-- ============ NEGATIV ============ -->
+<section class="tool" id="tool-negativ">
+  <div class="card">
+    <h2>Negativ → positiv</h2>
+    <div class="sub">Har du fotografert eller skannet gamle negativer? Slipp bildet her, så snus det til positiv. Fargenegativer med oransje maske korrigeres automatisk.</div>
+    <div class="drop" id="negativ-drop">Slipp et negativ her, eller <b>klikk for å velge</b></div>
+    <input type="file" id="negativ-file" accept="image/*" hidden>
+    <div class="sliders" id="negativ-sliders">
+      <label><span>Modus</span>
+        <select id="negativ-mode" onchange="negativRender()" style="flex:1;padding:8px;border:1px solid var(--border);border-radius:8px;font-family:inherit">
+          <option value="auto">Fargenegativ (auto-korriger oransje maske)</option>
+          <option value="bw">Svart-hvitt-negativ</option>
+          <option value="raw">Kun inverter (ingen korrigering)</option>
+        </select>
+      </label>
+    </div>
+    <canvas class="workview" id="negativ-canvas"></canvas>
+    <div class="statuszone" id="negativ-status"></div>
+    <button class="btn secondary" id="negativ-dl" style="display:none">⬇️ Last ned positiv</button>
+    <div class="privacy">🔒 <span>Behandles kun lokalt i nettleseren din.</span></div>
+  </div>
+</section>
+
+<!-- ============ FORBEDRE ============ -->
+<section class="tool" id="tool-forbedre">
+  <div class="card">
+    <h2>Forbedre falmede bilder</h2>
+    <div class="sub">Gamle bilder mister kontrast og farge med årene. «Auto» analyserer bildet og strekker tonene tilbake – finjuster med skyvebryterne.</div>
+    <div class="drop" id="forbedre-drop">Slipp et bilde her, eller <b>klikk for å velge</b></div>
+    <input type="file" id="forbedre-file" accept="image/*" hidden>
+    <div class="sliders" id="forbedre-sliders">
+      <label><span>Lysstyrke</span><input type="range" id="f-lys" min="-60" max="60" value="0" oninput="forbedreRender()"><b id="f-lys-v">0</b></label>
+      <label><span>Kontrast</span><input type="range" id="f-kontrast" min="-50" max="80" value="0" oninput="forbedreRender()"><b id="f-kontrast-v">0</b></label>
+      <label><span>Metning</span><input type="range" id="f-metning" min="-100" max="100" value="0" oninput="forbedreRender()"><b id="f-metning-v">0</b></label>
+      <label><span>Skarphet</span><input type="range" id="f-skarp" min="0" max="100" value="0" oninput="forbedreRender()"><b id="f-skarp-v">0</b></label>
+      <button class="btn small" onclick="forbedreAuto()">✨ Auto-forbedre</button>
+      <button class="btn secondary small" onclick="forbedreReset()">Nullstill</button>
+    </div>
+    <canvas class="workview" id="forbedre-canvas"></canvas>
+    <div class="statuszone" id="forbedre-status"></div>
+    <button class="btn secondary" id="forbedre-dl" style="display:none">⬇️ Last ned forbedret bilde</button>
+    <div class="privacy">🔒 <span>Behandles kun lokalt i nettleseren din.</span></div>
+  </div>
+</section>
+
+<!-- ============ KART ============ -->
+<section class="tool" id="tool-kart">
+  <div class="card">
+    <h2>Bildekart – fest bildene til historien</h2>
+    <div class="sub">Hvor ble bildene tatt? Legg til gamle bilder, plasser dem på kartet (GPS-data leses automatisk hvis det finnes), og lagre samlingen som en fil du kan dele med familien eller åpne igjen senere.</div>
+    <div class="drop" id="kart-drop">Slipp bilder her, eller <b>klikk for å velge</b> – klikk deretter på kartet for å plassere</div>
+    <input type="file" id="kart-file" accept="image/*" multiple hidden>
+    <div class="statuszone" id="kart-status"></div>
+    <div id="map"></div>
+    <div class="maplist" id="kart-list"></div>
+    <button class="btn secondary" onclick="kartExport()">💾 Lagre samling (.json)</button>
+    <button class="btn secondary" onclick="document.getElementById('kart-import').click()">📂 Åpne samling</button>
+    <input type="file" id="kart-import" accept=".json" hidden>
+    <div class="note">Samlingen finnes bare i minnet til du lagrer den som fil. Kartdata: © OpenStreetMap-bidragsytere.</div>
+  </div>
+</section>
+
+<!-- ============ OM ============ -->
+<section class="tool" id="tool-om">
+  <div class="card">
+    <h2>Om Fotoarven</h2>
+    <div class="sub">Laget for slektsforskere, lokalhistorikere og alle med en skoeske full av minner.</div>
+    <p style="margin-bottom:12px">Fotoarven er en samling gratis verktøy for gamle fotografier. Alt er bygget på åpen kildekode, og i motsetning til de fleste lignende tjenester skjer <b>all behandling i din egen nettleser</b>. Bildene dine lastes aldri opp til noen server – de forlater aldri maskinen din. Det gjør tjenesten trygg også for private familiebilder.</p>
+    <p style="margin-bottom:12px"><b>Teknologien:</b> Fargeleggingen bruker DeOldify-modellen (MIT-lisens) kjørt med ONNX Runtime Web. Kartet bruker Leaflet og OpenStreetMap. Negativ- og forbedringsverktøyene er bygget med standard bildebehandling (histogramanalyse, nivåjustering, uskarphetsmaskering).</p>
+    <p><b>Kontakt og forslag:</b> Har du ønsker om nye verktøy? Send en e-post – adressen kommer her ved lansering.</p>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  Fotoarven · Bygget på åpen kildekode: <a href="https://github.com/jantic/DeOldify" rel="noopener">DeOldify</a>, <a href="https://onnxruntime.ai" rel="noopener">ONNX Runtime</a>, <a href="https://leafletjs.com" rel="noopener">Leaflet</a> · Kartdata © OpenStreetMap<br>
+  Verktøyene gir ingen garanti for historisk korrekte farger.
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/onnxruntime-web/1.19.2/ort.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+"use strict";
+/* =================== Felles =================== */
+const MAXSIDE = 4000; // maks arbeidsoppløsning
+
+function showTool(id) {
+  document.querySelectorAll(".tool").forEach(t => t.classList.remove("visible"));
+  document.getElementById("tool-" + id).classList.add("visible");
+  document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("active", b.dataset.t === id));
+  if (id === "kart") setTimeout(() => { kartInit(); MAP && MAP.invalidateSize(); }, 60);
+  if (history.replaceState) history.replaceState(null, "", "#" + id);
+}
+
+function hookDrop(dropId, fileId, cb) {
+  const drop = document.getElementById(dropId), file = document.getElementById(fileId);
+  drop.onclick = () => file.click();
+  drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); };
+  drop.ondragleave = () => drop.classList.remove("over");
+  drop.ondrop = e => { e.preventDefault(); drop.classList.remove("over"); cb(e.dataTransfer.files); };
+  file.onchange = () => cb(file.files);
+}
+
+function loadImageFile(f) {
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => { URL.revokeObjectURL(img.src); res(img); };
+    img.onerror = rej;
+    img.src = URL.createObjectURL(f);
+  });
+}
+
+function toCanvas(img, maxSide = MAXSIDE) {
+  const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  return c;
+}
+
+function downloadCanvas(c, navn) {
+  c.toBlob(b => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(b); a.download = navn;
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  }, "image/jpeg", 0.92);
+}
+
+/* =================== FARGELEGG =================== */
+let ORT_SESSION = null, FARGE_SRC = null, FARGE_RESULT = null;
+
+hookDrop("farge-drop", "farge-file", async files => {
+  if (!files.length) return;
+  FARGE_SRC = toCanvas(await loadImageFile(files[0]));
+  document.getElementById("farge-before").src = FARGE_SRC.toDataURL("image/jpeg", 0.9);
+  document.getElementById("farge-after").src = FARGE_SRC.toDataURL("image/jpeg", 0.9);
+  document.getElementById("farge-cmp").style.display = "block";
+  document.getElementById("farge-run").style.display = "inline-block";
+  document.getElementById("farge-dl").style.display = "none";
+  setCompare(0.5);
+  document.getElementById("farge-status").textContent = "Klar. Trykk «Fargelegg bildet».";
+});
+
+async function ensureModel() {
+  if (ORT_SESSION) return ORT_SESSION;
+  const prog = document.getElementById("farge-prog"), fill = document.getElementById("farge-fill"), txt = document.getElementById("farge-txt");
+  prog.style.display = "block";
+  txt.textContent = "Laster ned KI-modell …";
+  let resp = await fetch("models/deoldify.quant.onnx").catch(() => null);
+  if (!resp || !resp.ok) {
+    // reserve: hent modellen fra det åpne kildearkivet
+    resp = await fetch("https://raw.githubusercontent.com/linmingren/openmodels/main/models/deoldify/deoldify.quant.onnx");
+  }
+  if (!resp.ok) throw new Error("Kunne ikke hente modellen (" + resp.status + ")");
+  const total = +resp.headers.get("Content-Length") || 64020138;
+  const reader = resp.body.getReader();
+  const chunks = []; let got = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value); got += value.length;
+    fill.style.width = Math.min(100, got / total * 100).toFixed(1) + "%";
+    txt.textContent = "Laster ned KI-modell … " + (got / 1e6).toFixed(0) + " / " + (total / 1e6).toFixed(0) + " MB";
+  }
+  const buf = new Uint8Array(got); let off = 0;
+  for (const c of chunks) { buf.set(c, off); off += c.length; }
+  txt.textContent = "Starter modellen …"; fill.style.width = "100%";
+  ort.env.wasm.wasmPaths = "https://cdnjs.cloudflare.com/ajax/libs/onnxruntime-web/1.19.2/";
+  ORT_SESSION = await ort.InferenceSession.create(buf.buffer, { executionProviders: ["wasm"] });
+  prog.style.display = "none";
+  return ORT_SESSION;
+}
+
+document.getElementById("farge-run").onclick = async () => {
+  const btn = document.getElementById("farge-run"), status = document.getElementById("farge-status");
+  btn.disabled = true;
+  try {
+    const sess = await ensureModel();
+    status.textContent = "Fargelegger … (kan ta 10–30 sekunder)";
+    await new Promise(r => setTimeout(r, 30));
+    // 1) 256x256 RGB 0-255
+    const S = 256;
+    const sc = document.createElement("canvas"); sc.width = S; sc.height = S;
+    sc.getContext("2d").drawImage(FARGE_SRC, 0, 0, S, S);
+    const sd = sc.getContext("2d").getImageData(0, 0, S, S).data;
+    const input = new Float32Array(3 * S * S);
+    for (let i = 0; i < S * S; i++) {
+      input[i] = sd[i * 4];
+      input[S * S + i] = sd[i * 4 + 1];
+      input[2 * S * S + i] = sd[i * 4 + 2];
+    }
+    const out = (await sess.run({ input: new ort.Tensor("float32", input, [1, 3, S, S]) })).out.data;
+    // 2) resultat 256x256
+    const oc = document.createElement("canvas"); oc.width = S; oc.height = S;
+    const od = oc.getContext("2d").createImageData(S, S);
+    for (let i = 0; i < S * S; i++) {
+      od.data[i * 4]     = Math.max(0, Math.min(255, out[i]));
+      od.data[i * 4 + 1] = Math.max(0, Math.min(255, out[S * S + i]));
+      od.data[i * 4 + 2] = Math.max(0, Math.min(255, out[2 * S * S + i]));
+      od.data[i * 4 + 3] = 255;
+    }
+    oc.getContext("2d").putImageData(od, 0, 0);
+    // 3) full oppløsning: luma fra original, kroma fra KI (oppskalert)
+    const W = FARGE_SRC.width, H = FARGE_SRC.height;
+    const up = document.createElement("canvas"); up.width = W; up.height = H;
+    const upx = up.getContext("2d");
+    upx.imageSmoothingEnabled = true; upx.imageSmoothingQuality = "high";
+    upx.drawImage(oc, 0, 0, W, H);
+    const ai = upx.getImageData(0, 0, W, H);
+    const orig = FARGE_SRC.getContext("2d").getImageData(0, 0, W, H);
+    const res = upx.createImageData(W, H);
+    const a = ai.data, o = orig.data, r = res.data;
+    for (let i = 0; i < W * H; i++) {
+      const p = i * 4;
+      // original luma (BT.601)
+      const y = 0.299 * o[p] + 0.587 * o[p + 1] + 0.114 * o[p + 2];
+      // AI-kroma
+      const ya = 0.299 * a[p] + 0.587 * a[p + 1] + 0.114 * a[p + 2];
+      const cb = -0.168736 * a[p] - 0.331264 * a[p + 1] + 0.5 * a[p + 2];
+      const cr = 0.5 * a[p] - 0.418688 * a[p + 1] - 0.081312 * a[p + 2];
+      r[p]     = Math.max(0, Math.min(255, y + 1.402 * cr));
+      r[p + 1] = Math.max(0, Math.min(255, y - 0.344136 * cb - 0.714136 * cr));
+      r[p + 2] = Math.max(0, Math.min(255, y + 1.772 * cb));
+      r[p + 3] = 255;
+      void ya;
+    }
+    const rc = document.createElement("canvas"); rc.width = W; rc.height = H;
+    rc.getContext("2d").putImageData(res, 0, 0);
+    FARGE_RESULT = rc;
+    document.getElementById("farge-after").src = rc.toDataURL("image/jpeg", 0.92);
+    document.getElementById("farge-dl").style.display = "inline-block";
+    status.textContent = "Ferdig! Dra i glidebryteren for å sammenligne før og etter.";
+    setCompare(0.35);
+  } catch (e) {
+    status.textContent = "Beklager, noe gikk galt: " + e.message;
+  } finally {
+    btn.disabled = false;
+  }
+};
+document.getElementById("farge-dl").onclick = () => FARGE_RESULT && downloadCanvas(FARGE_RESULT, "fargelagt.jpg");
+
+/* før/etter-glidebryter */
+function setCompare(frac) {
+  const cmp = document.getElementById("farge-cmp");
+  const w = cmp.clientWidth || 1;
+  document.getElementById("farge-topwrap").style.width = (frac * 100) + "%";
+  document.getElementById("farge-before").style.width = w + "px";
+  document.getElementById("farge-handle").style.left = "calc(" + (frac * 100) + "% - 1px)";
+}
+(function () {
+  const cmp = document.getElementById("farge-cmp");
+  let drag = false;
+  const move = x => {
+    const rect = cmp.getBoundingClientRect();
+    setCompare(Math.max(0.02, Math.min(0.98, (x - rect.left) / rect.width)));
+  };
+  cmp.addEventListener("pointerdown", e => { drag = true; move(e.clientX); });
+  window.addEventListener("pointermove", e => drag && move(e.clientX));
+  window.addEventListener("pointerup", () => drag = false);
+  window.addEventListener("resize", () => cmp.style.display === "block" && setCompare(0.5));
+})();
+
+/* =================== NEGATIV =================== */
+let NEG_SRC = null;
+hookDrop("negativ-drop", "negativ-file", async files => {
+  if (!files.length) return;
+  NEG_SRC = toCanvas(await loadImageFile(files[0]));
+  document.getElementById("negativ-sliders").style.display = "block";
+  document.getElementById("negativ-canvas").style.display = "block";
+  document.getElementById("negativ-dl").style.display = "inline-block";
+  negativRender();
+});
+function autoLevelsPerChannel(d, lowP = 0.005, highP = 0.995) {
+  const n = d.length / 4;
+  for (let ch = 0; ch < 3; ch++) {
+    const hist = new Uint32Array(256);
+    for (let i = 0; i < n; i++) hist[d[i * 4 + ch]]++;
+    let lo = 0, hi = 255, acc = 0;
+    for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc >= n * lowP) { lo = v; break; } }
+    acc = 0;
+    for (let v = 255; v >= 0; v--) { acc += hist[v]; if (acc >= n * (1 - highP)) { hi = v; break; } }
+    const range = Math.max(1, hi - lo);
+    for (let i = 0; i < n; i++) {
+      d[i * 4 + ch] = Math.max(0, Math.min(255, (d[i * 4 + ch] - lo) * 255 / range));
+    }
+  }
+}
+function negativRender() {
+  if (!NEG_SRC) return;
+  const mode = document.getElementById("negativ-mode").value;
+  const c = document.getElementById("negativ-canvas");
+  c.width = NEG_SRC.width; c.height = NEG_SRC.height;
+  const ctx = c.getContext("2d");
+  ctx.drawImage(NEG_SRC, 0, 0);
+  const im = ctx.getImageData(0, 0, c.width, c.height);
+  const d = im.data;
+  for (let i = 0; i < d.length; i += 4) { d[i] = 255 - d[i]; d[i + 1] = 255 - d[i + 1]; d[i + 2] = 255 - d[i + 2]; }
+  if (mode === "auto") autoLevelsPerChannel(d);
+  if (mode === "bw") {
+    autoLevelsPerChannel(d);
+    for (let i = 0; i < d.length; i += 4) {
+      const g = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+      d[i] = d[i + 1] = d[i + 2] = g;
+    }
+  }
+  ctx.putImageData(im, 0, 0);
+  document.getElementById("negativ-status").textContent = "Ferdig – juster modus om fargene ser rare ut.";
+}
+document.getElementById("negativ-dl").onclick = () => downloadCanvas(document.getElementById("negativ-canvas"), "positiv.jpg");
+
+/* =================== FORBEDRE =================== */
+let FOR_SRC = null;
+hookDrop("forbedre-drop", "forbedre-file", async files => {
+  if (!files.length) return;
+  FOR_SRC = toCanvas(await loadImageFile(files[0]), 3000);
+  document.getElementById("forbedre-sliders").style.display = "block";
+  document.getElementById("forbedre-canvas").style.display = "block";
+  document.getElementById("forbedre-dl").style.display = "inline-block";
+  forbedreReset(); forbedreAuto();
+});
+function forbedreReset() {
+  ["f-lys", "f-kontrast", "f-metning", "f-skarp"].forEach(id => document.getElementById(id).value = 0);
+  forbedreRender();
+}
+function forbedreAuto() {
+  if (!FOR_SRC) return;
+  // analyser: histogram-spredning bestemmer kontrastløft, metning måles
+  const c = document.createElement("canvas");
+  const s = Math.min(1, 500 / Math.max(FOR_SRC.width, FOR_SRC.height));
+  c.width = FOR_SRC.width * s; c.height = FOR_SRC.height * s;
+  c.getContext("2d").drawImage(FOR_SRC, 0, 0, c.width, c.height);
+  const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+  let min = 255, max = 0, satSum = 0, lumSum = 0;
+  const n = d.length / 4;
+  for (let i = 0; i < n; i++) {
+    const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2];
+    const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+    min = Math.min(min, lum); max = Math.max(max, lum);
+    lumSum += lum;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+    satSum += mx > 0 ? (mx - mn) / mx : 0;
+  }
+  const spread = max - min, meanLum = lumSum / n, meanSat = satSum / n;
+  document.getElementById("f-kontrast").value = Math.round(Math.max(0, Math.min(60, (200 - spread) * 0.45)));
+  document.getElementById("f-lys").value = Math.round(Math.max(-25, Math.min(30, (128 - meanLum) * 0.35)));
+  document.getElementById("f-metning").value = meanSat < 0.02 ? 0 : Math.round(Math.max(0, Math.min(45, (0.35 - meanSat) * 130)));
+  document.getElementById("f-skarp").value = 25;
+  forbedreRender();
+}
+function forbedreRender() {
+  if (!FOR_SRC) return;
+  const lys = +document.getElementById("f-lys").value;
+  const kon = +document.getElementById("f-kontrast").value;
+  const met = +document.getElementById("f-metning").value;
+  const ska = +document.getElementById("f-skarp").value;
+  ["lys", "kontrast", "metning", "skarp"].forEach((k, i) =>
+    document.getElementById("f-" + k + "-v").textContent = [lys, kon, met, ska][i]);
+  const c = document.getElementById("forbedre-canvas");
+  c.width = FOR_SRC.width; c.height = FOR_SRC.height;
+  const ctx = c.getContext("2d");
+  ctx.filter = `brightness(${1 + lys / 100}) contrast(${1 + kon / 100}) saturate(${1 + met / 100})`;
+  ctx.drawImage(FOR_SRC, 0, 0);
+  ctx.filter = "none";
+  if (ska > 0) unsharp(ctx, c.width, c.height, ska / 100);
+  document.getElementById("forbedre-status").textContent = "";
+}
+function unsharp(ctx, W, H, amount) {
+  const src = ctx.getImageData(0, 0, W, H);
+  const blur = document.createElement("canvas"); blur.width = W; blur.height = H;
+  const bctx = blur.getContext("2d");
+  bctx.filter = "blur(2px)";
+  const tmp = document.createElement("canvas"); tmp.width = W; tmp.height = H;
+  tmp.getContext("2d").putImageData(src, 0, 0);
+  bctx.drawImage(tmp, 0, 0);
+  const b = bctx.getImageData(0, 0, W, H).data;
+  const d = src.data;
+  const k = amount * 0.9;
+  for (let i = 0; i < d.length; i += 4) {
+    d[i]     = Math.max(0, Math.min(255, d[i]     + k * (d[i]     - b[i])));
+    d[i + 1] = Math.max(0, Math.min(255, d[i + 1] + k * (d[i + 1] - b[i + 1])));
+    d[i + 2] = Math.max(0, Math.min(255, d[i + 2] + k * (d[i + 2] - b[i + 2])));
+  }
+  ctx.putImageData(src, 0, 0);
+}
+document.getElementById("forbedre-dl").onclick = () => downloadCanvas(document.getElementById("forbedre-canvas"), "forbedret.jpg");
+
+/* =================== BILDEKART =================== */
+let MAP = null, KART_ITEMS = [], KART_PENDING = null;
+function kartInit() {
+  if (MAP) return;
+  MAP = L.map("map").setView([64.5, 12.0], 4);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 19, attribution: "© OpenStreetMap"
+  }).addTo(MAP);
+  MAP.on("click", e => {
+    if (!KART_PENDING) return;
+    kartPlace(KART_PENDING, e.latlng.lat, e.latlng.lng);
+    KART_PENDING = null;
+    document.getElementById("kart-status").textContent = "Plassert! Legg til flere bilder, eller lagre samlingen.";
+  });
+}
+hookDrop("kart-drop", "kart-file", async files => {
+  kartInit();
+  for (const f of files) {
+    const img = await loadImageFile(f);
+    const thumbC = toCanvas(img, 900);
+    const thumb = thumbC.toDataURL("image/jpeg", 0.82);
+    const gps = await readExifGps(f).catch(() => null);
+    const item = { navn: f.name.replace(/\.[^.]+$/, ""), thumb, lat: null, lng: null };
+    if (gps) {
+      kartPlaceItem(item, gps.lat, gps.lng);
+      document.getElementById("kart-status").textContent = `«${f.name}» hadde GPS-data og ble plassert automatisk.`;
+    } else {
+      KART_PENDING = item;
+      document.getElementById("kart-status").textContent = `Klikk på kartet der «${f.name}» ble tatt.`;
+    }
+  }
+});
+function kartPlace(item, lat, lng) { kartPlaceItem(item, lat, lng); }
+function kartPlaceItem(item, lat, lng) {
+  item.lat = lat; item.lng = lng;
+  KART_ITEMS.push(item);
+  addMarker(item);
+  kartRenderList();
+}
+function addMarker(item) {
+  item.marker = L.marker([item.lat, item.lng], { draggable: true }).addTo(MAP);
+  item.marker.bindPopup(popupHtml(item));
+  item.marker.on("dragend", () => {
+    const p = item.marker.getLatLng(); item.lat = p.lat; item.lng = p.lng;
+  });
+}
+function popupHtml(item) {
+  const div = document.createElement("div");
+  div.style.maxWidth = "220px";
+  div.innerHTML = `<img src="${item.thumb}" style="width:100%;border-radius:8px"><b></b>`;
+  div.querySelector("b").textContent = item.navn;
+  return div;
+}
+function kartRenderList() {
+  const el = document.getElementById("kart-list");
+  el.innerHTML = "";
+  KART_ITEMS.forEach((it, idx) => {
+    const row = document.createElement("div");
+    row.className = "item";
+    const img = document.createElement("img"); img.src = it.thumb;
+    const name = document.createElement("input"); name.type = "text"; name.value = it.navn;
+    name.oninput = () => { it.navn = name.value; it.marker.setPopupContent(popupHtml(it)); };
+    const go = document.createElement("button"); go.className = "btn secondary small"; go.textContent = "Vis";
+    go.onclick = () => { MAP.setView([it.lat, it.lng], 13); it.marker.openPopup(); };
+    const del = document.createElement("button"); del.className = "btn secondary small"; del.textContent = "Fjern";
+    del.onclick = () => { MAP.removeLayer(it.marker); KART_ITEMS.splice(idx, 1); kartRenderList(); };
+    row.append(img, name, go, del);
+    el.appendChild(row);
+  });
+}
+function kartExport() {
+  const data = KART_ITEMS.map(({ navn, thumb, lat, lng }) => ({ navn, thumb, lat, lng }));
+  const blob = new Blob([JSON.stringify({ app: "fotoarven-bildekart", v: 1, bilder: data })], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = "bildekart.json"; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+document.getElementById("kart-import").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  kartInit();
+  try {
+    const data = JSON.parse(await f.text());
+    (data.bilder || []).forEach(b => {
+      const item = { navn: b.navn, thumb: b.thumb, lat: b.lat, lng: b.lng };
+      KART_ITEMS.push(item); addMarker(item);
+    });
+    kartRenderList();
+    if (KART_ITEMS.length) {
+      MAP.fitBounds(KART_ITEMS.map(i => [i.lat, i.lng]), { padding: [40, 40] });
+      document.getElementById("kart-status").textContent = "Samlingen er lastet inn.";
+    }
+  } catch { document.getElementById("kart-status").textContent = "Kunne ikke lese filen."; }
+};
+
+/* Minimal EXIF-GPS-leser (JPEG) */
+async function readExifGps(file) {
+  const buf = new DataView(await file.slice(0, 256 * 1024).arrayBuffer());
+  if (buf.getUint16(0) !== 0xFFD8) return null;
+  let off = 2;
+  while (off < buf.byteLength - 4) {
+    if (buf.getUint8(off) !== 0xFF) break;
+    const marker = buf.getUint8(off + 1), len = buf.getUint16(off + 2);
+    if (marker === 0xE1) {
+      // "Exif\0\0"
+      if (buf.getUint32(off + 4) === 0x45786966) {
+        const tiff = off + 10;
+        const little = buf.getUint16(tiff) === 0x4949;
+        const g16 = o => buf.getUint16(o, little), g32 = o => buf.getUint32(o, little);
+        const ifd0 = tiff + g32(tiff + 4);
+        const n = g16(ifd0);
+        let gpsIfd = null;
+        for (let i = 0; i < n; i++) {
+          const e = ifd0 + 2 + i * 12;
+          if (g16(e) === 0x8825) gpsIfd = tiff + g32(e + 8);
+        }
+        if (!gpsIfd) return null;
+        const gn = g16(gpsIfd);
+        let latRef = "N", lngRef = "E", lat = null, lng = null;
+        const rat = o => g32(o) / g32(o + 4);
+        const dms = o => rat(o) + rat(o + 8) / 60 + rat(o + 16) / 3600;
+        for (let i = 0; i < gn; i++) {
+          const e = gpsIfd + 2 + i * 12, tag = g16(e);
+          if (tag === 1) latRef = String.fromCharCode(buf.getUint8(e + 8));
+          if (tag === 3) lngRef = String.fromCharCode(buf.getUint8(e + 8));
+          if (tag === 2) lat = dms(tiff + g32(e + 8));
+          if (tag === 4) lng = dms(tiff + g32(e + 8));
+        }
+        if (lat == null || lng == null) return null;
+        return { lat: latRef === "S" ? -lat : lat, lng: lngRef === "W" ? -lng : lng };
+      }
+    }
+    off += 2 + len;
+  }
+  return null;
+}
+
+/* init fra hash */
+(function () {
+  const h = location.hash.slice(1);
+  if (["farge", "negativ", "forbedre", "kart", "om"].includes(h)) showTool(h);
+})();
+</script>
+</body>
+</html>
