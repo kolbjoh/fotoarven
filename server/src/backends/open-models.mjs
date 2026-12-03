@@ -52,6 +52,7 @@ function faceModelName(env) {
 function runBin(bin, inputPath, outputPath, timeoutMs) {
   return new Promise((resolve, reject) => {
     const child = spawn(bin, [inputPath, outputPath], { shell: false })
+    child.stdin?.end()
     let stderr = ""
     const timer = setTimeout(() => {
       child.kill("SIGKILL")

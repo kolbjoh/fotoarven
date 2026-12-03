@@ -119,6 +119,7 @@ test("mislykket restaurering gir kreditten tilbake, og live-nøkkel stopper kass
     const health = await api(url, "/api/health")
     assert.equal(health.status, 200)
     assert.equal(health.data.livePaymentsBlocked, true)
+    assert.equal(health.data.checkoutAllowed, false)
     const created = await api(url, "/api/families", { method: "POST", body: { name: "Sperret" } })
     const checkout = await api(url, `/api/families/${created.data.family.id}/checkout`, {
       method: "POST",
@@ -142,5 +143,106 @@ test("gratisverktøyet serveres fortsatt, og interne mapper gjør det ikke", asy
     assert.equal(hidden.status, 404)
     const escape = await fetch(url + "/../package.json")
     assert.equal(escape.status, 404)
+    const broken = await fetch(url + "/%E0%A4%A")
+    assert.equal(broken.status, 404)
+    const data = await fetch(url + "/data/families")
+    assert.equal(data.status, 404)
+  })
+})
+
+test("flere opplastinger og kasser samtidig mister ingen rader", async () => {
+  await withServer({ FOTOARVEN_PAYMENTS: "mock" }, async ({ url }) => {
+    const created = await api(url, "/api/families", { method: "POST", body: { name: "Kø" } })
+    const familyId = created.data.family.id
+    const sessions = await Promise.all(Array.from({ length: 6 }, () => api(url, `/api/families/${familyId}/checkout`, {
+      method: "POST",
+      body: { planId: "pakke-5", provider: "vipps" },
+    })))
+    assert.equal(sessions.every((item) => item.status === 201), true)
+    assert.equal(new Set(sessions.map((item) => item.data.checkout.id)).size, 6)
+    const paid = await Promise.all(sessions.map((item) => api(url, `/api/checkout/${item.data.checkout.id}/confirm`, { method: "POST" })))
+    assert.equal(paid.every((item) => item.status === 200), true)
+    const png = encodePng(2, 2, Buffer.alloc(12, 30))
+    const uploads = await Promise.all(Array.from({ length: 8 }, (_, index) => api(url, `/api/families/${familyId}/photos`, {
+      method: "POST",
+      body: { filename: `bilde-${index}.png`, dataBase64: png.toString("base64") },
+    })))
+    assert.equal(uploads.every((item) => item.status === 201), true)
+    const after = await api(url, `/api/families/${familyId}`)
+    assert.equal(after.data.family.credits, 30)
+    assert.equal(after.data.family.balance.packs, 30)
+    assert.equal(after.data.family.balance.yearly, 0)
+    assert.equal(after.data.family.photos.length, 8)
+    assert.equal(after.data.family.payments.length, 6)
+  })
+})
+
+test("bildetekst, zip og avvist fil", async () => {
+  await withServer({ FOTOARVEN_PAYMENTS: "mock" }, async ({ url }) => {
+    const created = await api(url, "/api/families", { method: "POST", body: { name: "Arkiv" } })
+    const familyId = created.data.family.id
+    const png = encodePng(3, 3, Buffer.alloc(27, 70))
+    const uploaded = await api(url, `/api/families/${familyId}/photos`, {
+      method: "POST",
+      body: { filename: "bestemor.png", dataBase64: png.toString("base64") },
+    })
+    const photoId = uploaded.data.photo.id
+    const noted = await api(url, `/api/families/${familyId}/photos/${photoId}/caption`, {
+      method: "POST",
+      body: { caption: "Bestemor, ca. 1920" },
+    })
+    assert.equal(noted.status, 200)
+    assert.equal(noted.data.photo.caption, "Bestemor, ca. 1920")
+    const tooLong = await api(url, `/api/families/${familyId}/photos/${photoId}/caption`, {
+      method: "POST",
+      body: { caption: "æ".repeat(281) },
+    })
+    assert.equal(tooLong.status, 400)
+    assert.equal(tooLong.data.code, "BAD_CAPTION")
+    const cleared = await api(url, `/api/families/${familyId}/photos/${photoId}/caption`, {
+      method: "POST",
+      body: { caption: "  " },
+    })
+    assert.equal(cleared.data.photo.caption, "")
+
+    const bad = await api(url, `/api/families/${familyId}/photos`, {
+      method: "POST",
+      body: { filename: "notat.txt", dataBase64: Buffer.from("ikke et bilde").toString("base64") },
+    })
+    assert.equal(bad.status, 400)
+    assert.equal(bad.data.code, "BAD_IMAGE")
+
+    const dry = await api(url, `/api/families/${familyId}/photos/${photoId}/restore`, {
+      method: "POST",
+      body: { backend: "mock", steps: ["face"] },
+    })
+    assert.equal(dry.status, 402)
+    assert.equal(dry.data.code, "NO_CREDITS")
+
+    const checkout = await api(url, `/api/families/${familyId}/checkout`, {
+      method: "POST",
+      body: { planId: "pakke-5", provider: "stripe" },
+    })
+    await api(url, `/api/checkout/${checkout.data.checkout.id}/confirm`, { method: "POST" })
+    const restored = await api(url, `/api/families/${familyId}/photos/${photoId}/restore`, {
+      method: "POST",
+      body: { backend: "mock", steps: ["scratch", "colorize"] },
+    })
+    assert.equal(restored.status, 200)
+    assert.equal(restored.data.family.credits, 4)
+    const result = await fetch(`${url}${restored.data.photo.resultUrl}?download=1`)
+    assert.match(result.headers.get("content-disposition") || "", /restaurert-bestemor\.png/)
+
+    const archive = await fetch(`${url}/api/families/${familyId}/archive`)
+    assert.equal(archive.status, 200)
+    assert.match(archive.headers.get("content-type") || "", /zip/)
+    const zip = Buffer.from(await archive.arrayBuffer())
+    assert.equal(zip.readUInt32LE(0), 0x04034b50)
+    assert.ok(zip.includes(png))
+    assert.match(zip.toString("utf8"), /Originalfilene er lagret uendret/)
+    const gone = await api(url, `/api/families/${familyId}`, { method: "DELETE" })
+    assert.equal(gone.data.deleted, true)
+    const missing = await fetch(`${url}/api/families/${familyId}/archive`)
+    assert.equal(missing.status, 404)
   })
 })

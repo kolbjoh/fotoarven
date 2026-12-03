@@ -5,7 +5,7 @@ import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { promisify } from "node:util"
-import { createClassicalBackend } from "../src/backends/classical.mjs"
+import { createClassicalBackend, parsePipelineReport } from "../src/backends/classical.mjs"
 import { ModelNotInstalled, createOpenBackend } from "../src/backends/open-models.mjs"
 import { createMockBackend } from "../src/backends/mock.mjs"
 import { STEP_ORDER, normalizeSteps, runPipeline } from "../src/pipeline.mjs"
@@ -13,6 +13,12 @@ import { encodePng } from "../src/png.mjs"
 
 const exec = promisify(execFile)
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../..")
+
+test("pipelinerapporten leses fra siste JSON-linje", () => {
+  const report = parsePipelineReport('advarsel fra bibliotek\n{"ok":true,"steps":[{"step":"scratch"}]}\n')
+  assert.equal(report.ok, true)
+  assert.equal(report.steps[0].step, "scratch")
+})
 
 test("stegene kjøres i fast rekkefølge, og mock endrer bytes", async () => {
   assert.deepEqual(normalizeSteps(["colorize", "scratch", "scratch"]), ["scratch", "colorize"])
@@ -122,6 +128,47 @@ print(im.size[0], im.size[1])
     assert.equal(result.meta.width, 80)
     assert.equal(result.meta.height, 60)
     assert.ok(result.bytes[0] === 0xff)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test("EXIF-retning snus i resultatet, og for store bilder avvises", async (t) => {
+  if (!(await pythonReady())) {
+    t.skip("Pillow/OpenCV er ikke installert")
+    return
+  }
+  const dir = await mkdtemp(path.join(tmpdir(), "fotoarven-exif-"))
+  try {
+    const input = path.join(dir, "in.jpg")
+    const output = path.join(dir, "out.jpg")
+    await exec("python3", ["-c", `
+from PIL import Image
+im = Image.new("RGB", (20, 40), (20, 40, 60))
+exif = Image.Exif()
+exif[274] = 6
+im.save(${JSON.stringify(input)}, exif=exif)
+`])
+    const script = path.join(ROOT, "server/python/classical_restore.py")
+    await exec("python3", [script, "--input", input, "--output", output, "--steps", "upscale"])
+    const { stdout } = await exec("python3", ["-c", `
+from PIL import Image
+im = Image.open(${JSON.stringify(output)})
+print(im.size[0], im.size[1])
+print(int(im.getexif().get(274, 1) or 1))
+`])
+    const [sizeLine, orient] = stdout.trim().split("\n")
+    assert.equal(sizeLine, "80 40")
+    assert.equal(Number(orient), 1)
+    const source = await readFile(input)
+    const backend = createClassicalBackend({
+      deoldify: "",
+      env: { ...process.env, FOTOARVEN_MAX_PIXELS: "100" },
+    })
+    await assert.rejects(
+      () => runPipeline({ bytes: source, mime: "image/jpeg" }, { backend, steps: ["upscale"] }),
+      /for mange piksler/,
+    )
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

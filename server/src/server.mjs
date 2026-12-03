@@ -3,7 +3,8 @@ import { access, readFile, stat } from "node:fs/promises"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { publicPricing } from "./pricing.mjs"
-import { AlbumStore, assertId, safeFilename } from "./store.mjs"
+import { AlbumStore, assertId, balanceOf, safeFilename } from "./store.mjs"
+import { zipStore } from "./zip.mjs"
 import { assertPaymentsAreMock, confirmCheckout, createProvider, listProviders, startCheckout } from "./payments.mjs"
 import { STEP_ORDER, normalizeSteps, runPipeline } from "./pipeline.mjs"
 import { createMockBackend } from "./backends/mock.mjs"
@@ -80,17 +81,27 @@ function readBody(req) {
   return new Promise((resolve, reject) => {
     const chunks = []
     let size = 0
+    let settled = false
+    const fail = (error) => {
+      if (settled) return
+      settled = true
+      reject(error)
+    }
     req.on("data", (chunk) => {
       size += chunk.length
       if (size > MAX_JSON) {
-        reject(Object.assign(new Error("Forespørselen er for stor"), { status: 413, code: "TOO_LARGE" }))
+        fail(Object.assign(new Error("Forespørselen er for stor"), { status: 413, code: "TOO_LARGE" }))
         req.destroy()
         return
       }
       chunks.push(chunk)
     })
-    req.on("end", () => resolve(Buffer.concat(chunks)))
-    req.on("error", reject)
+    req.on("end", () => {
+      if (settled) return
+      settled = true
+      resolve(Buffer.concat(chunks))
+    })
+    req.on("error", fail)
   })
 }
 
@@ -139,10 +150,17 @@ async function handleApi(app, req, res, url) {
 
   if (method === "GET" && url.pathname === "/api/health") {
     const weights = deoldifyPath(env)
+    let checkoutAllowed = true
+    try {
+      assertPaymentsAreMock(env)
+    } catch {
+      checkoutAllowed = false
+    }
     sendJson(res, 200, {
       ok: true,
-      payments: "mock",
+      payments: checkoutAllowed ? "mock" : "blocked",
       livePaymentsBlocked: true,
+      checkoutAllowed,
       steps: STEP_ORDER,
       providers: listProviders(),
       deoldifyFile: await fileExists(weights),
@@ -214,7 +232,7 @@ async function handleApi(app, req, res, url) {
         family: publicFamily(result.family),
         message: result.already
           ? "Fornyelse var allerede av. Ingenting trekkes."
-          : "Fornyelse er skrudd av. Allerede betalte restaureringer blir stående ut perioden.",
+          : "Fornyelse er skrudd av. Pakkekreditter blir stående. Kreditter fra familieåret blir stående ut perioden.",
       })
       return
     }
@@ -227,6 +245,17 @@ async function handleApi(app, req, res, url) {
           ? "Fornyelse er på. I denne testversjonen sendes likevel ingen trekk til Vipps eller Stripe."
           : "Fornyelse er av.",
       })
+      return
+    }
+    if (parts[3] === "archive" && method === "GET" && parts.length === 4) {
+      await sendArchive(store, res, familyId)
+      return
+    }
+    if (parts[3] === "photos" && parts[5] === "caption" && method === "POST" && parts.length === 6) {
+      const body = await readJsonBody(req)
+      const saved = await store.setCaption(familyId, parts[4], body.caption)
+      if (!saved) return sendJson(res, 404, { error: "Fant ikke bildet", code: "NOT_FOUND" })
+      sendJson(res, 200, { photo: publicPhoto(familyId, saved.photo), family: publicFamily(saved.family) })
       return
     }
     if (parts[3] === "photos" && parts.length === 4 && method === "POST") {
@@ -280,17 +309,21 @@ async function restorePhoto(app, familyId, photoId, body) {
   const weights = deoldifyPath(app.env)
   const deoldify = (await fileExists(weights)) ? weights : ""
   const backend = resolveBackend(backendName, { allowMock: app.allowMock, env: app.env, deoldify })
-  await app.store.tryConsume(familyId)
+  const consumed = await app.store.tryConsume(familyId)
   try {
     const original = await app.store.readOriginal(familyId, photoId)
     const result = await runPipeline(
       { bytes: original, mime: found.photo.mime },
       { backend, steps },
     )
-    const saved = await app.store.saveResult(familyId, photoId, result)
+    const saved = await app.store.saveResult(familyId, photoId, result, { holdId: consumed.holdId })
     return { photo: publicPhoto(familyId, saved.photo), family: publicFamily(saved.family) }
   } catch (error) {
-    await app.store.refund(familyId)
+    try {
+      await app.store.refund(familyId, consumed.holdId)
+    } catch (refundError) {
+      error.refundError = refundError.message
+    }
     throw error
   }
 }
@@ -305,7 +338,7 @@ async function sendPhotoFile(store, res, url, familyId, photoId, kind) {
     ? await store.readOriginal(familyId, photoId)
     : await store.readResult(familyId, photoId)
   const mime = kind === "original" ? found.photo.mime : found.photo.resultMime
-  const filename = kind === "original" ? found.photo.filename : `restaurert-${found.photo.filename}`
+  const filename = kind === "original" ? found.photo.filename : resultDownloadName(found.photo)
   const download = url.searchParams.get("download") === "1"
   res.writeHead(200, {
     "content-type": mime || "application/octet-stream",
@@ -318,15 +351,89 @@ async function sendPhotoFile(store, res, url, familyId, photoId, kind) {
 }
 
 function publicFamily(family) {
+  const balance = balanceOf(family)
   return {
     id: family.id,
     name: family.name,
     createdAt: family.createdAt,
-    credits: family.credits,
+    credits: balance.total,
+    balance,
+    lots: (family.creditLots || []).filter((lot) => lot.remaining > 0).map((lot) => ({
+      source: lot.source,
+      planId: lot.planId,
+      remaining: lot.remaining,
+      expiresAt: lot.expiresAt || null,
+    })),
     subscription: family.subscription,
     payments: family.payments,
     photos: family.photos.map((photo) => publicPhoto(family.id, photo)),
   }
+}
+
+function resultDownloadName(photo) {
+  const ext = photo.resultMime === "image/png" ? ".png" : photo.resultMime === "image/webp" ? ".webp" : ".jpg"
+  const stem = safeFilename(photo.filename).replace(/\.(jpe?g|png|webp)$/i, "") || "bilde"
+  return `restaurert-${stem}${ext}`
+}
+
+const MAX_ARCHIVE = 80 * 1024 * 1024
+
+async function sendArchive(store, res, familyId) {
+  const family = await store.getFamily(familyId)
+  if (!family) return sendJson(res, 404, { error: "Fant ikke familiealbumet", code: "NOT_FOUND" })
+  const files = [{
+    name: "lesmeg.txt",
+    data: Buffer.from([
+      `Fotoarven-album: ${family.name}`,
+      "Originalfilene er lagret uendret.",
+      "Resultatene ligger i mappen restaurert/.",
+      "Dette er en lokal kopi. Testmodus, ingen ekte betaling.",
+      "",
+    ].join("\n"), "utf8"),
+  }]
+  let total = files[0].data.length
+  for (const photo of family.photos) {
+    const original = await store.readOriginal(familyId, photo.id)
+    total += original.length
+    if (total > MAX_ARCHIVE) {
+      return sendJson(res, 413, {
+        error: "Albumet er for stort til én zip. Last ned bildene enkeltvis.",
+        code: "TOO_LARGE",
+      })
+    }
+    files.push({
+      name: `original/${photo.id.slice(0, 8)}-${safeFilename(photo.filename)}`,
+      data: original,
+    })
+    if (photo.status !== "ferdig") continue
+    let result
+    try {
+      result = await store.readResult(familyId, photo.id)
+    } catch (error) {
+      if (error.code === "ENOENT") continue
+      throw error
+    }
+    total += result.length
+    if (total > MAX_ARCHIVE) {
+      return sendJson(res, 413, {
+        error: "Albumet er for stort til én zip. Last ned bildene enkeltvis.",
+        code: "TOO_LARGE",
+      })
+    }
+    files.push({
+      name: `restaurert/${photo.id.slice(0, 8)}-${resultDownloadName(photo)}`,
+      data: result,
+    })
+  }
+  const zip = zipStore(files)
+  res.writeHead(200, {
+    "content-type": "application/zip",
+    "content-length": zip.length,
+    "cache-control": "private, no-store",
+    "content-disposition": contentDisposition(`${safeFilename(family.name)}.zip`, true),
+    "x-content-type-options": "nosniff",
+  })
+  res.end(zip)
 }
 
 function publicPhoto(familyId, photo) {
@@ -355,7 +462,13 @@ function publicCheckout(session) {
 }
 
 async function handleStatic(res, pathname) {
-  const rel = decodeURIComponent(pathname).replace(/^\/+/, "")
+  let decoded
+  try {
+    decoded = decodeURIComponent(pathname)
+  } catch {
+    return sendJson(res, 404, { error: "Fant ikke siden", code: "NOT_FOUND" })
+  }
+  const rel = decoded.replace(/^\/+/, "")
   const requested = rel === "" ? "index.html" : rel
   if (requested.includes("\0") || requested.split("/").some((part) => part === "" || part === "." || part === ".." || part.startsWith("."))) {
     return sendJson(res, 404, { error: "Fant ikke siden", code: "NOT_FOUND" })
@@ -407,7 +520,9 @@ export function startServer({ port = 0, host = "127.0.0.1", dataDir, env = proce
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const port = Number(process.env.PORT || 4173)
-  const dataDir = path.join(ROOT, "data")
+  const dataDir = process.env.FOTOARVEN_DATA_DIR
+    ? path.resolve(process.env.FOTOARVEN_DATA_DIR)
+    : path.join(ROOT, "data")
   startServer({ port, dataDir, env: process.env, allowMock: process.env.FOTOARVEN_ALLOW_MOCK === "1" }).then(({ url }) => {
     console.log(`Fotoarven kjører på ${url}`)
     console.log("Betaling er låst til test/mock. Ingen ekte nøkler brukes.")

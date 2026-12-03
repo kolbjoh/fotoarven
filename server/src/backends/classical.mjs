@@ -7,9 +7,18 @@ import { fileURLToPath } from "node:url"
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 export const CLASSICAL_SCRIPT = path.resolve(HERE, "../../python/classical_restore.py")
 
-function runPython(python, args, timeoutMs) {
+export function parsePipelineReport(stdout) {
+  const lines = String(stdout || "").split(/\n/).map((line) => line.trim()).filter(Boolean)
+  for (let i = lines.length - 1; i >= 0; i--) {
+    if (lines[i].startsWith("{")) return JSON.parse(lines[i])
+  }
+  return JSON.parse(String(stdout || ""))
+}
+
+function runPython(python, args, timeoutMs, env) {
   return new Promise((resolve, reject) => {
-    const child = spawn(python, args, { shell: false })
+    const child = spawn(python, args, { shell: false, env: env || process.env })
+    child.stdin?.end()
     let stdout = ""
     let stderr = ""
     const timer = setTimeout(() => {
@@ -49,6 +58,7 @@ export function createClassicalBackend({
   script = CLASSICAL_SCRIPT,
   deoldify = "",
   timeoutMs = 180000,
+  env,
 } = {}) {
   return {
     id: "classical",
@@ -60,8 +70,8 @@ export function createClassicalBackend({
         await writeFile(input, image.bytes)
         const args = [script, "--input", input, "--output", output, "--steps", steps.join(",")]
         if (deoldify) args.push("--deoldify", deoldify)
-        const { stdout } = await runPython(python, args, timeoutMs)
-        const report = JSON.parse(stdout)
+        const { stdout } = await runPython(python, args, timeoutMs, env)
+        const report = parsePipelineReport(stdout)
         const bytes = await readFile(output)
         return {
           bytes,
@@ -71,6 +81,7 @@ export function createClassicalBackend({
             steps: report.steps,
             width: report.width,
             height: report.height,
+            orientationCorrected: Boolean(report.orientationCorrected),
           },
         }
       } finally {

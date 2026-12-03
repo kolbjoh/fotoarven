@@ -106,13 +106,6 @@ function newId() {
 export async function startCheckout({ store, env, familyId, planId, providerName }) {
   assertPaymentsAreMock(env)
   const plan = getPlan(planId)
-  const family = await store.getFamily(familyId)
-  if (!family) {
-    const error = new Error("Fant ikke familiealbumet")
-    error.status = 404
-    error.code = "NOT_FOUND"
-    throw error
-  }
   const provider = createProvider(providerName, env)
   const created = await provider.createCheckout({
     amountOre: plan.priceOre,
@@ -130,8 +123,17 @@ export async function startCheckout({ store, env, familyId, planId, providerName
     paidAt: null,
     ...created,
   }
-  await store.saveCheckout(session)
-  return session
+  return store.locked(async () => {
+    const family = await store.readFamily(familyId)
+    if (!family) {
+      const error = new Error("Fant ikke familiealbumet")
+      error.status = 404
+      error.code = "NOT_FOUND"
+      throw error
+    }
+    await store.writeCheckout(session)
+    return session
+  })
 }
 
 export async function confirmCheckout({ store, env, checkoutId }) {
@@ -145,16 +147,16 @@ export async function confirmCheckout({ store, env, checkoutId }) {
       throw error
     }
     if (session.status === "betalt") {
-      const family = await store.readFamily(session.familyId)
+      const family = await store.grantPlan(session)
       return { session, family, already: true }
     }
     const provider = createProvider(session.provider, env)
     const paid = await provider.confirm(session)
-    session.status = "betalt"
     session.paidAt = new Date().toISOString()
     session.confirmRef = paid.ref
-    await store.writeCheckout(session)
     const family = await store.grantPlan(session)
+    session.status = "betalt"
+    await store.writeCheckout(session)
     return { session, family, already: false }
   })
 }

@@ -48,8 +48,8 @@
   <div class="card">
     <h2>Hva som lagres</h2>
     <ul>
-      <li>Navnet du gir albumet.</li>
-      <li>Originalfilen, akkurat slik du lastet den opp, og resultatfilen.</li>
+      <li>Navnet du gir albumet, og en valgfri bildetekst («hvem er på bildet»).</li>
+      <li>Originalfilen, akkurat slik du lastet den opp, og resultatfilen. Zip-nedlasting pakker de samme filene, uten å lage en ekstra kopi på serveren.</li>
       <li>Hvilke steg som ble kjørt, og hvilken backend.</li>
       <li>En testreferanse fra kassen (Vipps eller Stripe i test). Ikke kortnummer. Vi ber ikke om kortnummer.</li>
       <li>Album-id i nettleserens lokale lager, så du finner tilbake til albumet på samme maskin.</li>
@@ -60,14 +60,14 @@
 
   <div class="card">
     <h2>Sletting</h2>
-    <p>I albumet kan du slette ett bilde. Da fjernes original og resultat fra lagringen. Du kan også slette hele albumet. Da fjernes bildene, navnet og de lagrede betalingsreferansene for det albumet.</p>
+    <p>I albumet kan du slette ett bilde. Da fjernes original, resultat og bildetekst fra lagringen. Du kan også slette hele albumet. Da fjernes bildene, navnet, bildetekstene og de lagrede betalingsreferansene for det albumet.</p>
     <p>Slettingen i denne versjonen skjer med en gang på den lokale disken. Det finnes ingen separat sikkerhetskopi her. Hvis en senere drift legger kopier et annet sted, må slettingen gjelde der også.</p>
     <p class="review">MÅ GODKJENNES: hvor lenge et album som ingen åpner, skal bli liggende. Utkastet foreslår 24 måneder uten aktivitet, men det er ikke bygget inn som automatikk.</p>
   </div>
 
   <div class="card">
     <h2>Betaling</h2>
-    <p>Bildepakker er engangskjøp. Familieår er ett beløp for tolv måneder. Det finnes ingen ukentlig trekk. Fornyelse er av til du selv skrur den på, og «Skru av fornyelse» ligger i albumet. Allerede betalte restaureringer blir stående ut perioden.</p>
+    <p>Bildepakker er engangskjøp. Familieår er ett beløp for tolv måneder. Det finnes ingen ukentlig trekk. Fornyelse er av til du selv skrur den på, og «Skru av fornyelse» ligger i albumet. Pakkekreditter går ikke ut på dato. Kreditter fra familieåret blir stående ut perioden, og ubrukte faller bort når perioden er slutt. En restaurering som feiler, legger kreditten tilbake i samme pott.</p>
     <p>Vipps og kort via Stripe er bare koblet til som en testkasse. Ingen ekte nøkler brukes, og ingen betaling sendes til Vipps eller Stripe. Når det en gang blir ekte, får betalingsformidleren betalingsdata, ikke bildene.</p>
     <p class="review">MÅ GODKJENNES: databehandleravtale med Vipps og Stripe, og hvilke kvitteringsopplysninger som skal ligge i albumet.</p>
   </div>

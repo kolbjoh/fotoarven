@@ -8,25 +8,61 @@ Steg, i denne rekkefølgen fordi den bevarer bildet best:
   colorize – DeOldify ONNX (MIT) hvis modellfilen finnes
 
 JSON skrives bare til stdout. Riper fjernes før oppskalering slik at
-flakene ikke blir større først.
+flakene ikke blir større først. EXIF-retning snus i resultatet.
+Originalfilen skrives ikke til.
 """
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image, ImageFilter, ImageOps, UnidentifiedImageError
 
 MAX_SIDE = 1800
+DEFAULT_MAX_PIXELS = 24_000_000
 CASCADE = Path(__file__).with_name("haarcascade_frontalface_default.xml")
 
 
 def fail(message: str) -> None:
     print(message, file=sys.stderr)
     raise SystemExit(1)
+
+
+def max_pixels() -> int:
+    raw = os.environ.get("FOTOARVEN_MAX_PIXELS", "").strip()
+    if not raw:
+        return DEFAULT_MAX_PIXELS
+    try:
+        value = int(raw)
+    except ValueError:
+        return DEFAULT_MAX_PIXELS
+    return min(max(value, 1), DEFAULT_MAX_PIXELS)
+
+
+def load_image(path: str) -> tuple[Image.Image, bool]:
+    limit = max_pixels()
+    Image.MAX_IMAGE_PIXELS = limit
+    try:
+        image = Image.open(path)
+        image.load()
+    except Image.DecompressionBombError:
+        fail("Bildet har for mange piksler og ble avvist.")
+    except (UnidentifiedImageError, OSError, ValueError) as error:
+        fail(f"Kunne ikke lese bildet: {error}")
+    orientation = 1
+    try:
+        orientation = int(image.getexif().get(274, 1) or 1)
+    except Exception:  # noqa: BLE001 - ødelagt EXIF skal ikke stoppe restaureringen
+        orientation = 1
+    oriented = ImageOps.exif_transpose(image) or image
+    rgb = to_rgb(oriented)
+    if rgb.width * rgb.height > limit:
+        fail("Bildet har for mange piksler og ble avvist.")
+    return rgb, orientation not in (0, 1)
 
 
 def to_rgb(im: Image.Image) -> Image.Image:
@@ -337,10 +373,7 @@ def main() -> None:
     parser.add_argument("--steps", required=True)
     parser.add_argument("--deoldify", default="")
     args = parser.parse_args()
-    try:
-        image = to_rgb(Image.open(args.input))
-    except Exception as error:  # noqa: BLE001 - rapporten skal være én linje til stderr
-        fail(f"Kunne ikke lese bildet: {error}")
+    image, orientation_corrected = load_image(args.input)
     report = []
     for name in [part for part in args.steps.split(",") if part]:
         if name not in STEPS:
@@ -348,7 +381,16 @@ def main() -> None:
         image, meta = STEPS[name](image, args.deoldify)
         report.append({"step": name, **meta})
     image.save(args.output, format="JPEG", quality=90, subsampling=1)
-    json.dump({"ok": True, "width": image.width, "height": image.height, "steps": report}, sys.stdout)
+    json.dump(
+        {
+            "ok": True,
+            "width": image.width,
+            "height": image.height,
+            "orientationCorrected": orientation_corrected,
+            "steps": report,
+        },
+        sys.stdout,
+    )
 
 
 if __name__ == "__main__":
