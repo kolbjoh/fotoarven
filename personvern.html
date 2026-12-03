@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Personvern (utkast) – Fotoarven</title>
+<meta name="fotoarven-policy-status" content="draft-for-review">
+<meta name="description" content="Utkast til personvern og sletting for Fotoarven. Skal gjennomgås før publisering.">
+<link rel="stylesheet" href="assets/paid.css">
+</head>
+<body>
+<header>
+  <div class="pill">Ikke gjeldende vilkår</div>
+  <h1><a href="index.html">Fotoarven</a></h1>
+  <p>Utkast til personvern og sletting. Les det som et arbeidsdokument.</p>
+</header>
+<nav>
+  <a href="index.html">Gratisverktøy</a>
+  <a href="restaurer.html">Restaurering</a>
+  <a href="priser.html">Priser</a>
+  <a href="album.html">Familiealbum</a>
+  <a href="personvern.html" class="active">Personvern</a>
+</nav>
+<main>
+  <div class="draft">
+    <strong>UTKAST TIL GJENNOMGANG</strong>
+    Teksten MÅ GODKJENNES av Kolbjørn Halle før den publiseres som gjeldende personvern. Dette er ikke juridisk råd, og den er ikke vurdert av advokat. Gule merknader er åpne spørsmål.
+  </div>
+
+  <div class="card">
+    <h2>Hvem teksten gjelder</h2>
+    <p>Fotoarven er et fritt norsk verktøy for gamle bilder, med en valgfri betalt restaurering. I dette utkastet er Kolbjørn Halle behandlingsansvarlig. Organisasjonsform, postadresse og kontakt-e-post er ikke skrevet inn.</p>
+    <p class="review">MÅ GODKJENNES: sett inn riktig navn på den behandlingsansvarlige, adresse og en e-post som faktisk leses.</p>
+  </div>
+
+  <div class="card">
+    <h2>Gratisverktøyene</h2>
+    <p>Fargelegging, negativ, forbedring og bildekart på forsiden kjører i nettleseren din. De bildene lastes ikke opp. Fotoarven mottar dem ikke og kan ikke slette dem, for vi har dem ikke. Nettleseren kan likevel lagre tekniske spor som er utenfor denne teksten, for eksempel hos leverandøren av kartflisene (OpenStreetMap) når bildekartet brukes.</p>
+  </div>
+
+  <div class="card">
+    <h2>Betalt restaurering</h2>
+    <p>Når du restaurerer et bilde i den betalte delen, lastes filen opp til tjenesten som kjører Fotoarven. Vi lagrer originalen og resultatet i familiealbumet til du sletter dem. Formålet er å utføre stegene du valgte og la familien laste ned begge filene.</p>
+    <p>Familien eier originalene og resultatene. Fotoarven tar ikke eierskap, selger ikke bildene, viser dem ikke til andre, og bruker dem ikke til å trene modeller.</p>
+    <p class="review">MÅ GODKJENNES: si ifra hvor filene fysisk ligger (egen maskin, norsk driftsleverandør eller noe annet) før lansering. I denne versjonen ligger de på den maskinen som kjører programmet.</p>
+  </div>
+
+  <div class="card">
+    <h2>Hva som lagres</h2>
+    <ul>
+      <li>Navnet du gir albumet.</li>
+      <li>Originalfilen, akkurat slik du lastet den opp, og resultatfilen.</li>
+      <li>Hvilke steg som ble kjørt, og hvilken backend.</li>
+      <li>En testreferanse fra kassen (Vipps eller Stripe i test). Ikke kortnummer. Vi ber ikke om kortnummer.</li>
+      <li>Album-id i nettleserens lokale lager, så du finner tilbake til albumet på samme maskin.</li>
+    </ul>
+    <p>Det finnes ingen brukerkonto og ingen passord i denne versjonen. Den som har albumlenken, kan åpne albumet.</p>
+    <p class="review">MÅ GODKJENNES: albumlenken er ikke god nok tilgang for en offentlig tjeneste. Innlogging må avklares før lansering.</p>
+  </div>
+
+  <div class="card">
+    <h2>Sletting</h2>
+    <p>I albumet kan du slette ett bilde. Da fjernes original og resultat fra lagringen. Du kan også slette hele albumet. Da fjernes bildene, navnet og de lagrede betalingsreferansene for det albumet.</p>
+    <p>Slettingen i denne versjonen skjer med en gang på den lokale disken. Det finnes ingen separat sikkerhetskopi her. Hvis en senere drift legger kopier et annet sted, må slettingen gjelde der også.</p>
+    <p class="review">MÅ GODKJENNES: hvor lenge et album som ingen åpner, skal bli liggende. Utkastet foreslår 24 måneder uten aktivitet, men det er ikke bygget inn som automatikk.</p>
+  </div>
+
+  <div class="card">
+    <h2>Betaling</h2>
+    <p>Bildepakker er engangskjøp. Familieår er ett beløp for tolv måneder. Det finnes ingen ukentlig trekk. Fornyelse er av til du selv skrur den på, og «Skru av fornyelse» ligger i albumet. Allerede betalte restaureringer blir stående ut perioden.</p>
+    <p>Vipps og kort via Stripe er bare koblet til som en testkasse. Ingen ekte nøkler brukes, og ingen betaling sendes til Vipps eller Stripe. Når det en gang blir ekte, får betalingsformidleren betalingsdata, ikke bildene.</p>
+    <p class="review">MÅ GODKJENNES: databehandleravtale med Vipps og Stripe, og hvilke kvitteringsopplysninger som skal ligge i albumet.</p>
+  </div>
+
+  <div class="card">
+    <h2>Hvem vi deler med</h2>
+    <p>I denne versjonen deles ikke bildene med noen tredjepart. Åpne modeller som DeOldify, Real-ESRGAN, GFPGAN og CodeFormer kjører bare hvis filene eller programmene ligger på samme maskin. Fotoarven sender ikke bildet til modellens opphavsperson.</p>
+    <p>Vi bruker ikke annonsenettverk og setter ikke sporingscookies for den betalte delen.</p>
+  </div>
+
+  <div class="card">
+    <h2>Dine rettigheter, når teksten er godkjent</h2>
+    <p>Når en ekte tjeneste lanseres, skal du kunne be om innsyn, retting og sletting, og klage til Datatilsynet. Frem til utkastet er godkjent, er den praktiske slettingen den som finnes i albumet: ett bilde, eller hele albumet.</p>
+    <p class="review">MÅ GODKJENNES: lovgrunnlag (samtykke eller avtale), informasjon om overføring ut av EØS hvis en driftsleverandør ligger der, og en dato for når teksten sist ble gjennomgått.</p>
+  </div>
+</main>
+<footer>UTKAST TIL GJENNOMGANG · Fotoarven · Kolbjørn Halle · ikke publisert som gjeldende vilkår</footer>
+</body>
+</html>

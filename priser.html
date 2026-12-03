@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Priser – Fotoarven</title>
+<meta name="description" content="Betal per bilde eller ett beløp i året. Ingen ukentlig trekk. Familien eier filene.">
+<link rel="stylesheet" href="assets/paid.css">
+</head>
+<body>
+<header>
+  <div class="pill">Betalt restaurering · testmodus</div>
+  <h1><a href="index.html">Fotoarven</a></h1>
+  <p>Betal for bildene du faktisk restaurerer, eller ett enkelt beløp i året. Ingen ukentlig trekk.</p>
+</header>
+<nav>
+  <a href="index.html">Gratisverktøy</a>
+  <a href="restaurer.html">Restaurering</a>
+  <a href="priser.html" class="active">Priser</a>
+  <a href="album.html">Familiealbum</a>
+  <a href="personvern.html">Personvern</a>
+</nav>
+<div class="ribbon">Testbetaling · Vipps og Stripe er ikke koblet til · ingen ekte nøkler</div>
+<main>
+  <h2>Foreslåtte priser</h2>
+  <p class="lead">Prisene under er et forslag til godkjenning før lansering. Gratisverktøyene på forsiden er fortsatt gratis, og de laster ikke opp bildene.</p>
+  <div class="promises">
+    <span>Ingen ukentlig trekk</span>
+    <span>Fornyelse er av til du selv skrur den på</span>
+    <span>Familien eier filene</span>
+    <span>Skru av fornyelse i albumet</span>
+  </div>
+  <div class="plans" id="plans"></div>
+
+  <div class="card" style="margin-top:18px">
+    <h2>Slik avslutter du</h2>
+    <p>Bildepakkene er engangskjøp. De har ingen fornyelse.</p>
+    <p>Familieår varer i tolv måneder. Fornyelse er av fra starten. Vil du likevel ha automatisk fornyelse, skrur du den på selv i albumet. <b>Skru av fornyelse</b> ligger på samme side, like synlig. Allerede betalte restaureringer blir stående. Ingen telefonkø og ingen e-postlabyrint.</p>
+    <p class="note">I denne versjonen blir ingenting trukket, heller ikke om fornyelse står på. Knappen finnes så avmeldingen er like lett som påmeldingen når en ekte betaling en gang kobles til.</p>
+  </div>
+
+  <div class="card">
+    <h2>Hva et ukentlig trekk blir til</h2>
+    <p id="uke-eksempel">Regnestykket hentes sammen med prisene.</p>
+    <p class="note">Illustrasjon av prisformen, ikke omtale av en navngitt tjeneste. Kursanslag desember 2026. Fotoarven har ingen ukespris.</p>
+  </div>
+
+  <div class="card">
+    <h2>Det du betaler for</h2>
+    <p>Én restaurering kan kjøre riper og flak, ansikt, oppskalering og fargelegging. Du velger selv hvilke steg. Originalen og resultatet lastes ned fra familiealbumet, og du kan slette begge.</p>
+    <p class="note"><a href="restaurer.html">Slik virker pipelinen</a> · <a href="personvern.html">Personvernutkastet</a></p>
+  </div>
+</main>
+<footer>Fotoarven · Kolbjørn Halle · Foreslåtte priser, ikke lansert · <a href="personvern.html">Personvern (utkast)</a></footer>
+<script type="module">
+  import { mountPrices } from "./assets/paid.js"
+  mountPrices(document.getElementById("plans"))
+</script>
+</body>
+</html>

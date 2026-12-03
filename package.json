@@ -1,0 +1,13 @@
+{
+  "name": "fotoarven",
+  "private": true,
+  "type": "module",
+  "description": "Gratis norske verktøy for gamle bilder, med valgfri betalt restaurering.",
+  "scripts": {
+    "start": "node server/src/server.mjs",
+    "test": "node --test server/test/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

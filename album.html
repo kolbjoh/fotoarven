@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Familiealbum – Fotoarven</title>
+<meta name="description" content="Familiealbum med originaler og restaurerte bilder. Last ned begge, eller slett dem.">
+<link rel="stylesheet" href="assets/paid.css">
+</head>
+<body>
+<header>
+  <div class="pill">Familien eier filene · lett å slette · lett å avslutte</div>
+  <h1><a href="index.html">Fotoarven</a></h1>
+  <p>Originalen og resultatet ligger her til du laster dem ned eller sletter dem.</p>
+</header>
+<nav>
+  <a href="index.html">Gratisverktøy</a>
+  <a href="restaurer.html">Restaurering</a>
+  <a href="priser.html">Priser</a>
+  <a href="album.html" class="active">Familiealbum</a>
+  <a href="personvern.html">Personvern</a>
+</nav>
+<div class="ribbon">Testkasse · ingen kortnummer blir spurt om · ingen ekte nøkler</div>
+<main>
+  <div id="app"></div>
+</main>
+<footer>Fotoarven · Kolbjørn Halle · <a href="personvern.html">Personvern (utkast)</a></footer>
+<script type="module">
+  import { mountAlbum } from "./assets/paid.js"
+  mountAlbum(document.getElementById("app"))
+</script>
+</body>
+</html>

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Restaurering – Fotoarven</title>
+<meta name="description" content="Oppskalering, ansikt, riper og fargelegging med åpne modeller. Betal per bilde eller per år.">
+<link rel="stylesheet" href="assets/paid.css">
+</head>
+<body>
+<header>
+  <div class="pill">Bildet lastes opp · du eier original og resultat</div>
+  <h1><a href="index.html">Fotoarven</a></h1>
+  <p>En grundigere restaurering enn gratisverktøyene. Riper tas først, så ansikt, så oppskalering, og til slutt farge.</p>
+</header>
+<nav>
+  <a href="index.html">Gratisverktøy</a>
+  <a href="restaurer.html" class="active">Restaurering</a>
+  <a href="priser.html">Priser</a>
+  <a href="album.html">Familiealbum</a>
+  <a href="personvern.html">Personvern</a>
+</nav>
+<div class="ribbon">Testmodus · modellvekter følger ikke med kildekoden · ingen ukentlig trekk</div>
+<main>
+  <div class="card">
+    <h2>Fire steg, med plass til åpne modeller</h2>
+    <p class="lead">Den klassiske pipelinen kjører lokalt på tjenesten og er ærlig om hva den er. Nevrale modeller kobles til som egne program. De lastes ikke ned av Fotoarven.</p>
+    <div class="steps">
+      <div><b>Riper og flak.</b> Hvite flak som skiller seg fra omgivelsene fylles med OpenCV-inpainting. Store flak kan bli glatte. Det er ikke en generativ modell.</div>
+      <div><b>Ansikt.</b> OpenCV sin Haar-kaskade finner ansikter og skjerper dem. For en nevral modell, pek på GFPGAN eller CodeFormer.</div>
+      <div><b>Oppskalering.</b> Lanczos, inntil 2× og maks 1800 px. For en nevral modell, pek på Real-ESRGAN.</div>
+      <div><b>Fargelegging.</b> DeOldify (MIT) hvis filen <code>models/deoldify.quant.onnx</code> ligger på maskinen. Samme åpne modell som gratisverktøyet kan bruke, men her etter de andre stegene. Fargene er et forslag.</div>
+    </div>
+    <p class="note">Eksempelbildene er i det fri: en skadet gruppe med blant andre Bjørnstjerne Bjørnson (Nasjonalbiblioteket) og Paus-familien ca. 1900 (Gustav Borgen / Norsk Folkemuseum). Se <a href="samples/ATTRIBUTION.md">kildene</a>.</p>
+  </div>
+  <div id="app"></div>
+</main>
+<footer>Fotoarven · Kolbjørn Halle · <a href="personvern.html">Personvern (utkast)</a></footer>
+<script type="module">
+  import { mountRestore } from "./assets/paid.js"
+  mountRestore(document.getElementById("app"))
+</script>
+</body>
+</html>
