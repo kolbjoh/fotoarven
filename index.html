@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Fotoarven – Gi gamle bilder nytt liv | Fargelegg, forbedre og kartfest gamle foto</title>
-<meta name="description" content="Gratis verktøy for gamle bilder: AI-fargelegging av svart-hvitt-foto, negativ til positiv, automatisk forbedring og kartfesting av familiebilder. Alt skjer i nettleseren din – bildene lastes aldri opp.">
+<meta name="description" content="Gratis verktøy for gamle bilder: KI-fargelegging, negativ til positiv, forbedring og kart. Gratisverktøyene kjører i nettleseren og bildene lastes ikke opp. Valgfri betalt restaurering har egne priser.">
 <meta property="og:title" content="Fotoarven – Gi gamle bilder nytt liv">
-<meta property="og:description" content="Fargelegg svart-hvitt-bilder med AI, gjør negativer om til positiver og plasser familiehistorien på kartet. 100 % gratis og privat.">
+<meta property="og:description" content="Fargelegg svart-hvitt-bilder, gjør negativer om til positiver og plasser familiehistorien på kartet. Gratisverktøyene laster ikke opp bildene.">
 <meta property="og:type" content="website">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%237a5c3e'/%3E%3Ccircle cx='50' cy='44' r='20' fill='%23f3e9d8'/%3E%3Crect x='22' y='70' width='56' height='10' rx='5' fill='%23f3e9d8'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -115,13 +115,23 @@
   .statuszone { font-size: 0.9rem; color: var(--muted); margin-top: 10px; min-height: 1.4em; }
   footer { text-align: center; color: var(--muted); font-size: 0.82rem; padding: 26px 16px 44px; }
   footer a { color: var(--brand); }
+  nav a {
+    border: 1px solid var(--border); background: #fff; color: var(--ink);
+    padding: 9px 16px; border-radius: 999px; text-decoration: none; font-size: 0.92rem;
+  }
+  nav a:hover { border-color: var(--brand); color: var(--brand); }
+  .paid-banner {
+    background: #fff8ee; border-bottom: 1px solid var(--border);
+    text-align: center; padding: 10px 16px; font-size: 0.92rem;
+  }
+  .paid-banner a { color: var(--brand-dark); font-weight: 600; }
   @media (max-width: 560px) { header h1 { font-size: 1.6rem; } .card { padding: 18px; } }
 </style>
 </head>
 <body>
 
 <header>
-  <div class="pill">100 % gratis · Bildene forlater aldri maskinen din</div>
+  <div class="pill">Gratisverktøy · Bildene på denne siden lastes ikke opp</div>
   <h1>Fotoarven</h1>
   <p>Gi gamle bilder nytt liv: fargelegg svart-hvitt-foto med KI, gjør negativer om til positiver, forbedre falmede bilder – og fest familiehistorien til kartet.</p>
 </header>
@@ -132,7 +142,10 @@
   <button data-t="forbedre" onclick="showTool('forbedre')">✨ Forbedre</button>
   <button data-t="kart" onclick="showTool('kart')">🗺️ Bildekart</button>
   <button data-t="om" onclick="showTool('om')">Om & personvern</button>
+  <a href="priser.html">Priser</a>
+  <a href="album.html">Album</a>
 </nav>
+<div class="paid-banner">Riper, ansikt og oppskalering er den betalte delen, og der lastes bildet opp. <a href="priser.html">Priser uten ukentlig trekk</a> · <a href="restaurer.html">Restaurering</a> · <a href="personvern.html">Personvern (utkast)</a></div>
 
 <main>
 
@@ -225,7 +238,8 @@
   <div class="card">
     <h2>Om Fotoarven</h2>
     <div class="sub">Laget for slektsforskere, lokalhistorikere og alle med en skoeske full av minner.</div>
-    <p style="margin-bottom:12px">Fotoarven er en samling gratis verktøy for gamle fotografier. Alt er bygget på åpen kildekode, og i motsetning til de fleste lignende tjenester skjer <b>all behandling i din egen nettleser</b>. Bildene dine lastes aldri opp til noen server – de forlater aldri maskinen din. Det gjør tjenesten trygg også for private familiebilder.</p>
+    <p style="margin-bottom:12px">Fotoarven er en samling gratis verktøy for gamle fotografier. Gratisverktøyene er bygget på åpen kildekode, og behandlingen skjer <b>i din egen nettleser</b>. Bildene du bruker her lastes ikke opp.</p>
+    <p style="margin-bottom:12px"><b>Valgfri restaurering:</b> Oppskalering, ansikt, riper og farge kan kjøres som en betalt tjeneste. Det bildet lastes da opp og lagres i familiealbumet til du sletter det. Gratisverktøyene på denne siden gjør fortsatt ikke det. Prisene og personvernteksten er utkast. <a href="priser.html">Priser</a> · <a href="personvern.html">Personvern (utkast)</a></p>
     <p style="margin-bottom:12px"><b>Teknologien:</b> Fargeleggingen bruker DeOldify-modellen (MIT-lisens) kjørt med ONNX Runtime Web. Kartet bruker Leaflet og OpenStreetMap. Negativ- og forbedringsverktøyene er bygget med standard bildebehandling (histogramanalyse, nivåjustering, uskarphetsmaskering).</p>
     <p><b>Kontakt og forslag:</b> Har du ønsker om nye verktøy? Send en e-post – adressen kommer her ved lansering.</p>
   </div>
@@ -234,7 +248,7 @@
 </main>
 
 <footer>
-  Fotoarven · Bygget på åpen kildekode: <a href="https://github.com/jantic/DeOldify" rel="noopener">DeOldify</a>, <a href="https://onnxruntime.ai" rel="noopener">ONNX Runtime</a>, <a href="https://leafletjs.com" rel="noopener">Leaflet</a> · Kartdata © OpenStreetMap<br>
+  Fotoarven · Kolbjørn Halle · Bygget på åpen kildekode: <a href="https://github.com/jantic/DeOldify" rel="noopener">DeOldify</a>, <a href="https://onnxruntime.ai" rel="noopener">ONNX Runtime</a>, <a href="https://leafletjs.com" rel="noopener">Leaflet</a> · <a href="personvern.html">Personvern (utkast)</a> · Kartdata © OpenStreetMap<br>
   Verktøyene gir ingen garanti for historisk korrekte farger.
 </footer>
 

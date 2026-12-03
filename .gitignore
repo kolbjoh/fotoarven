@@ -1,0 +1,10 @@
+node_modules/
+data/
+__pycache__/
+*.pyc
+.DS_Store
+models/*.onnx
+models/*.caffemodel
+models/*.pth
+models/*.pt
+models/*.bin
